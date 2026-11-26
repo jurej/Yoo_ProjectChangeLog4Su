@@ -61,8 +61,13 @@ async function modusReady(tags) {
 
 function showResult(boxId, kind, message) {
   const box = document.getElementById(boxId);
+  const alert = document.createElement("modus-wc-alert");
+  alert.setAttribute("variant", kind);
+  alert.setAttribute("dismissible", "");
+  const content = document.createElement("div");
+  content.setAttribute("slot", "content");
+  content.textContent = message;
+  alert.appendChild(content);
   box.hidden = false;
-  box.innerHTML =
-    `<modus-wc-alert variant="${kind}" dismissible>` +
-    `${message}</modus-wc-alert>`;
+  box.replaceChildren(alert);
 }
