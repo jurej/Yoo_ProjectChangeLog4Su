@@ -1,7 +1,7 @@
 # Copyright:: Copyright 2024
 # License:: The MIT License (MIT)
 #
-# Open SketchUp Framework v0.2.1 - see AGENTS.md in the repo root.
+# Open SketchUp Framework v0.3.0 - see AGENTS.md in the repo root.
 
 require 'fileutils'
 
@@ -358,13 +358,14 @@ module Yoo_ProjectChangeLog4Su
     # ------------------------------------------------------------------------
 
     # Capability entry point: append an entry to the active model's changelog.
-    def self.capability_append_entry(message)
+    def self.capability_append_entry(legacy_message = nil, message: nil)
+      msg = message.nil? ? legacy_message : message
       model = Sketchup.active_model
       return false unless model
       log_path = get_log_path(model)
       return false unless log_path
 
-      append_log_entry(log_path, message.to_s)
+      append_log_entry(log_path, msg.to_s)
     end
 
     def self.register_capabilities
@@ -377,22 +378,51 @@ module Yoo_ProjectChangeLog4Su
         description: 'Append an entry to the active model changelog CSV. ' \
                      'Args: message (String). Returns: true on success, ' \
                      'false if the model has not been saved.',
+        parameters: { message: 'String' },
         callable: method(:capability_append_entry)
       )
       @capabilities_registered = true
     end
 
     register_capabilities
-    UI.start_timer(0, false) { register_capabilities } unless @capabilities_registered
+    Helpers.registry_when_ready { register_capabilities } unless @capabilities_registered
+
+    def self.yoo_menu_state
+      if defined?(::Yoo)
+        state = ::Yoo.instance_variable_get(:@yoo_tools_menu_state)
+        unless state
+          state = { extensions_menu: nil, context_callbacks: [], context_installed: false }
+          ::Yoo.instance_variable_set(:@yoo_tools_menu_state, state)
+        end
+        if defined?(OpenSketchUp::Registry) && !OpenSketchUp::Registry.state_get('Yoo::ToolsMenu', 'state')
+          OpenSketchUp::Registry.state_set('Yoo::ToolsMenu', 'state', state)
+        end
+        return state
+      end
+
+      if defined?(OpenSketchUp::Registry)
+        state = OpenSketchUp::Registry.state_get('Yoo::ToolsMenu', 'state')
+        unless state
+          state = { extensions_menu: nil, context_callbacks: [], context_installed: false }
+          OpenSketchUp::Registry.state_set('Yoo::ToolsMenu', 'state', state)
+        end
+        return state
+      end
+
+      @yoo_tools_menu_state ||= { extensions_menu: nil, context_callbacks: [], context_installed: false }
+    end
+
+    def self.yoo_extensions_menu
+      state = yoo_menu_state
+      state[:extensions_menu] ||= ::UI.menu('Extensions').add_submenu('Yoo Tools')
+    end
 
     # ------------------------------------------------------------------------
     # INITIALIZATION
     # ------------------------------------------------------------------------
     unless file_loaded?(__FILE__)
-      # add_submenu returns the existing submenu when one with the same
-      # title exists, so other Yoo extensions share "Yoo Tools" instead of
-      # creating a duplicate.
-      yoo_tools = UI.menu('Extensions').add_submenu('Yoo Tools')
+      # Reuse the single shared "Yoo Tools" submenu across all Yoo extensions.
+      yoo_tools = yoo_extensions_menu
       submenu = yoo_tools.add_submenu('Project Change Log')
       submenu.add_item('View history') { open_log_viewer }
       submenu.add_item('Log changes now') do
@@ -439,7 +469,7 @@ module Yoo_ProjectChangeLog4Su
       # Async update check (24h cooldown, notify-only per Warehouse policy).
       UpdateChecker.check_for_update(
         extension: EXTENSION,
-        current_version: '1.5.0',
+        current_version: '1.5.1',
         version_url: 'https://raw.githubusercontent.com/jurej/' \
                      'Yoo_ProjectChangeLog4Su/main/version.json',
         download_url: 'https://github.com/jurej/Yoo_ProjectChangeLog4Su/releases'
