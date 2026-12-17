@@ -1,55 +1,116 @@
-// History viewer wiring - see bridge.js for the callRuby contract.
+// History viewer wiring - Precision CAD UI + bridge.js.
 
 "use strict";
 
-async function init() {
-  await modusReady([
-    "modus-wc-card",
-    "modus-wc-typography",
-    "modus-wc-checkbox",
-    "modus-wc-table",
-    "modus-wc-alert",
-  ]);
+let allRows = [];
 
-  const table = document.getElementById("log-table");
-  table.columns = [
-    { id: "timestamp", header: "Timestamp", accessor: "timestamp", width: "170px" },
-    { id: "user", header: "User", accessor: "user", width: "120px" },
-    { id: "message", header: "Message", accessor: "message" },
-  ];
-  table.zebra = true;
-  table.hover = true;
-  table.sortable = true;
-  table.paginated = true;
-  table.pageSizeOptions = [10, 15, 25];
+function renderRows(rows) {
+  const tbody = document.getElementById("log-tbody");
+  const tableWrap = document.getElementById("table-wrap");
+  const emptyState = document.getElementById("empty-state");
+  const countBadge = document.getElementById("entry-count");
 
-  // Table data and current settings from Ruby (mocked {dev:true} in a
-  // plain browser - show sample rows so the UI can be exercised).
-  try {
-    const init = await callRuby("history_ready", {});
-    if (init && init.dev) {
-      table.data = [
-        { timestamp: "2026-11-24 09:15:23", user: "DevUser", message: "- Sample entry\n- Second line" },
-        { timestamp: "2026-11-23 15:20:33", user: "DevUser", message: "- Earlier sample entry" },
-      ];
-    } else if (init) {
-      document.getElementById("history-title").label =
-        "Project history (" + (init.fileName || "") + ")";
-      document.getElementById("enable_auto_prompts").value = Boolean(init.autoPrompts);
-      table.data = init.rows || [];
-      if (!init.rows || init.rows.length === 0) {
-        table.hidden = true;
-        document.getElementById("empty-state").hidden = false;
-      }
-    }
-  } catch (e) {
-    showResult("empty-state", "error", e.message);
-    document.getElementById("empty-state").hidden = false;
+  const label = rows.length === 1 ? "1 entry" : rows.length + " entries";
+  countBadge.textContent = label;
+
+  if (rows.length === 0) {
+    tableWrap.hidden = true;
+    const msg =
+      allRows.length === 0
+        ? "No history entries yet. Save the model to create the first entry."
+        : "No history entries match your filter.";
+    showResult("empty-state", "info", msg);
+    tbody.replaceChildren();
+    return;
   }
 
-  document.getElementById("enable_auto_prompts").addEventListener("inputChange", (e) => {
-    callRuby("update_auto_prompts", { enabled: readInputChecked(e) });
+  emptyState.hidden = true;
+  tableWrap.hidden = false;
+
+  const frag = document.createDocumentFragment();
+  rows.forEach((row) => {
+    const tr = document.createElement("tr");
+
+    const tdTime = document.createElement("td");
+    tdTime.className = "meta-cell time-cell";
+    tdTime.textContent = row.timestamp || "";
+
+    const tdUser = document.createElement("td");
+    tdUser.className = "meta-cell";
+    tdUser.textContent = row.user || "";
+
+    const tdMsg = document.createElement("td");
+    tdMsg.className = "msg-cell";
+    tdMsg.textContent = row.message || "";
+
+    tr.appendChild(tdTime);
+    tr.appendChild(tdUser);
+    tr.appendChild(tdMsg);
+    frag.appendChild(tr);
+  });
+
+  tbody.replaceChildren(frag);
+}
+
+function applyFilter() {
+  const query = document.getElementById("filter-input").value.trim().toLowerCase();
+  if (!query) {
+    renderRows(allRows);
+    return;
+  }
+  const filtered = allRows.filter((r) => {
+    return (
+      (r.timestamp || "").toLowerCase().includes(query) ||
+      (r.user || "").toLowerCase().includes(query) ||
+      (r.message || "").toLowerCase().includes(query)
+    );
+  });
+  renderRows(filtered);
+}
+
+async function init() {
+  const autoPromptsEl = document.getElementById("enable_auto_prompts");
+  const filterEl = document.getElementById("filter-input");
+
+  try {
+    const res = await callRuby("history_ready", {});
+    if (res && res.dev) {
+      allRows = [
+        {
+          timestamp: "2026-11-24 09:15:23",
+          user: "DevUser",
+          message: "- Sample entry\n- Second line",
+        },
+        {
+          timestamp: "2026-11-23 15:20:33",
+          user: "DevUser",
+          message: "- Earlier sample entry",
+        },
+      ];
+      renderRows(allRows);
+    } else if (res) {
+      const titleEl = document.getElementById("history-title");
+      titleEl.textContent = res.fileName
+        ? "Project history (" + res.fileName + ")"
+        : "Project history";
+      autoPromptsEl.checked = Boolean(res.autoPrompts);
+      allRows = Array.isArray(res.rows) ? res.rows : [];
+      renderRows(allRows);
+    }
+  } catch (e) {
+    document.getElementById("table-wrap").hidden = true;
+    showResult("empty-state", "error", e.message);
+  }
+
+  autoPromptsEl.addEventListener("change", () => {
+    callRuby("update_auto_prompts", { enabled: autoPromptsEl.checked });
+  });
+
+  filterEl.addEventListener("input", applyFilter);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") callRuby("cancel", {});
   });
 }
 
-init();
+document.addEventListener("DOMContentLoaded", init);

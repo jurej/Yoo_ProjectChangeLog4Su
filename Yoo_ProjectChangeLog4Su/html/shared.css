@@ -1,278 +1,152 @@
-/* Dialog chrome - layout only; colors come from Modus tokens. */
+/* Dialog layout helpers built on Precision CAD Design System tokens. */
 
 html,
 body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: var(--modus-wc-color-base-page);
+  overflow: hidden;
 }
 
-/* FOUC guard - revealed by bridge.js modusReady() once elements are defined.
-   Body is a full-height flex column so the card fills the window at any
-   size and .dialog-footer pins to the bottom. */
-body {
-  visibility: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  box-sizing: border-box;
-}
-body.modus-ready {
-  visibility: visible;
+.cad-panel--fullscreen {
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
 }
 
-modus-wc-card {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: block;
-}
-
-.dialog-title {
+.cad-panel__title-group {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.form-stack {
+.field-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-1);
 }
 
-.fieldset {
-  border: 1px solid var(--modus-wc-color-base-200, #e0e1e9);
-  border-radius: 4px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.fieldset-title {
-  font-size: 13px;
-  font-weight: 600;
+.field-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  user-select: none;
 }
 
 .path-row {
   display: flex;
-  gap: 8px;
-  align-items: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
 }
 
-.path-row modus-wc-text-input {
-  flex: 1;
+.path-row .cad-input {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .helper-text {
-  font-size: 12px;
-  color: var(--modus-wc-color-base-content-low-contrast, #6a7075);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 
-.dialog-result {
-  margin-top: 12px;
-}
-
-/* Action bar outside the card - pinned to the window bottom by the flex
-   column body. */
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-/* Modus 1.19.1 defines every color token below via light-dark() only.
-   SketchUp's HtmlDialog CEF either lacks light-dark() (needs Chromium 123+)
-   or resolves it against a light used color-scheme - both leave inputs with
-   dark text on a dark background. Pin the resolved values per theme instead
-   of relying on light-dark()/color-scheme. Re-sync these with the package if
-   the pinned Modus version changes. */
-html[data-theme="modus-modern-light"] {
-  --modus-wc-color-base-page: var(--modus-wc-color-white);
-  --modus-wc-color-base-100: var(--modus-wc-color-gray-01);
-  --modus-wc-color-base-200: var(--modus-wc-color-gray-02);
-  --modus-wc-color-base-300: var(--modus-wc-color-gray-0);
-  --modus-wc-color-base-content: var(--modus-wc-color-gray-10);
-  --modus-wc-color-base-content-low-contrast: var(--modus-wc-color-gray-8);
-  --modus-wc-color-base-content-high-contrast: var(--modus-wc-color-black);
-  --modus-wc-color-base-inverted: var(--modus-wc-color-gray-10);
-  --modus-wc-color-primary: var(--modus-wc-color-trimble-blue);
-  --modus-wc-color-primary-content: var(--modus-wc-color-white);
-  --modus-wc-color-primary-pale: var(--modus-wc-color-blue-pale);
-  --modus-wc-color-secondary: var(--modus-wc-color-yellow);
-  --modus-wc-color-secondary-content: var(--modus-wc-color-black);
-  --modus-wc-color-secondary-pale: var(--modus-wc-color-yellow-pale);
-  --modus-wc-color-accent: var(--modus-wc-color-gray-6);
-  --modus-wc-color-accent-content: var(--modus-wc-color-white);
-  --modus-wc-color-accent-pale: var(--modus-wc-color-gray-6);
-  --modus-wc-color-neutral: var(--modus-wc-color-base-100);
-  --modus-wc-color-neutral-content: var(--modus-wc-color-base-content);
-  --modus-wc-color-neutral-pale: var(--modus-wc-color-base-100);
-  --modus-wc-color-trimble-neutral: var(--modus-wc-color-trimble-gray);
-  --modus-wc-color-trimble-neutral-content: var(--modus-wc-color-white);
-  --modus-wc-color-info: var(--modus-wc-color-blue-dark);
-  --modus-wc-color-info-content: var(--modus-wc-color-white);
-  --modus-wc-color-info-pale: var(--modus-wc-color-blue-pale);
-  --modus-wc-color-success: var(--modus-wc-color-green-dark);
-  --modus-wc-color-success-content: var(--modus-wc-color-white);
-  --modus-wc-color-success-pale: var(--modus-wc-color-green-pale);
-  --modus-wc-color-warning: var(--modus-wc-color-yellow-dark);
-  --modus-wc-color-warning-content: var(--modus-wc-color-black);
-  --modus-wc-color-warning-pale: var(--modus-wc-color-yellow-pale);
-  --modus-wc-color-error: var(--modus-wc-color-red);
-  --modus-wc-color-error-content: var(--modus-wc-color-white);
-  --modus-wc-color-error-pale: var(--modus-wc-color-red-pale);
-
-  --modus-tw-color-orange-100: var(--tw-orange-600);
-  --modus-tw-color-orange-200: var(--tw-orange-700);
-  --modus-tw-color-orange-300: var(--tw-orange-800);
-  --modus-tw-color-orange-400: var(--tw-orange-900);
-  --modus-tw-color-amber-100: var(--tw-amber-600);
-  --modus-tw-color-amber-200: var(--tw-amber-700);
-  --modus-tw-color-amber-300: var(--tw-amber-800);
-  --modus-tw-color-amber-400: var(--tw-amber-900);
-  --modus-tw-color-lime-100: var(--tw-lime-600);
-  --modus-tw-color-lime-200: var(--tw-lime-700);
-  --modus-tw-color-lime-300: var(--tw-lime-800);
-  --modus-tw-color-lime-400: var(--tw-lime-900);
-  --modus-tw-color-emerald-100: var(--tw-emerald-600);
-  --modus-tw-color-emerald-200: var(--tw-emerald-700);
-  --modus-tw-color-emerald-300: var(--tw-emerald-800);
-  --modus-tw-color-emerald-400: var(--tw-emerald-900);
-  --modus-tw-color-teal-100: var(--tw-teal-600);
-  --modus-tw-color-teal-200: var(--tw-teal-700);
-  --modus-tw-color-teal-300: var(--tw-teal-800);
-  --modus-tw-color-teal-400: var(--tw-teal-900);
-  --modus-tw-color-cyan-100: var(--tw-cyan-600);
-  --modus-tw-color-cyan-200: var(--tw-cyan-700);
-  --modus-tw-color-cyan-300: var(--tw-cyan-800);
-  --modus-tw-color-cyan-400: var(--tw-cyan-900);
-  --modus-tw-color-indigo-100: var(--tw-indigo-600);
-  --modus-tw-color-indigo-200: var(--tw-indigo-700);
-  --modus-tw-color-indigo-300: var(--tw-indigo-800);
-  --modus-tw-color-indigo-400: var(--tw-indigo-900);
-  --modus-tw-color-violet-100: var(--tw-violet-600);
-  --modus-tw-color-violet-200: var(--tw-violet-700);
-  --modus-tw-color-violet-300: var(--tw-violet-800);
-  --modus-tw-color-violet-400: var(--tw-violet-900);
-  --modus-tw-color-purple-100: var(--tw-purple-600);
-  --modus-tw-color-purple-200: var(--tw-purple-700);
-  --modus-tw-color-purple-300: var(--tw-purple-800);
-  --modus-tw-color-purple-400: var(--tw-purple-900);
-  --modus-tw-color-fuchsia-100: var(--tw-fuchsia-600);
-  --modus-tw-color-fuchsia-200: var(--tw-fuchsia-700);
-  --modus-tw-color-fuchsia-300: var(--tw-fuchsia-800);
-  --modus-tw-color-fuchsia-400: var(--tw-fuchsia-900);
-  --modus-tw-color-pink-100: var(--tw-pink-600);
-  --modus-tw-color-pink-200: var(--tw-pink-700);
-  --modus-tw-color-pink-300: var(--tw-pink-800);
-  --modus-tw-color-pink-400: var(--tw-pink-900);
-  --modus-tw-color-rose-100: var(--tw-rose-600);
-  --modus-tw-color-rose-200: var(--tw-rose-700);
-  --modus-tw-color-rose-300: var(--tw-rose-800);
-  --modus-tw-color-rose-400: var(--tw-rose-900);
-}
-
-html[data-theme="modus-modern-dark"] {
-  --modus-wc-color-base-page: var(--modus-wc-color-trimble-gray);
-  --modus-wc-color-base-100: var(--modus-wc-color-gray-8);
-  --modus-wc-color-base-200: var(--modus-wc-color-gray-10);
-  --modus-wc-color-base-300: var(--modus-wc-color-gray-10);
-  --modus-wc-color-base-content: var(--modus-wc-color-gray-1);
-  --modus-wc-color-base-content-low-contrast: var(--modus-wc-color-gray-3);
-  --modus-wc-color-base-content-high-contrast: var(--modus-wc-color-white);
-  --modus-wc-color-base-inverted: var(--modus-wc-color-gray-light);
-  --modus-wc-color-primary: var(--modus-wc-color-highlight-blue);
-  --modus-wc-color-primary-content: var(--modus-wc-color-black);
-  --modus-wc-color-primary-pale: var(--modus-wc-color-highlight-blue-pale);
-  --modus-wc-color-secondary: var(--modus-wc-color-yellow-light);
-  --modus-wc-color-secondary-content: var(--modus-wc-color-black);
-  --modus-wc-color-secondary-pale: var(--modus-wc-color-yellow-pale);
-  --modus-wc-color-accent: var(--modus-wc-color-gray-4);
-  --modus-wc-color-accent-content: var(--modus-wc-color-black);
-  --modus-wc-color-accent-pale: var(--modus-wc-color-gray-4);
-  --modus-wc-color-neutral: var(--modus-wc-color-base-100);
-  --modus-wc-color-neutral-content: var(--modus-wc-color-base-content);
-  --modus-wc-color-neutral-pale: var(--modus-wc-color-base-100);
-  --modus-wc-color-trimble-neutral: var(--modus-wc-color-gray-light);
-  --modus-wc-color-trimble-neutral-content: var(--modus-wc-color-black);
-  --modus-wc-color-info: var(--modus-wc-color-blue-light);
-  --modus-wc-color-info-content: var(--modus-wc-color-white);
-  --modus-wc-color-info-pale: var(--modus-wc-color-blue-pale);
-  --modus-wc-color-success: var(--modus-wc-color-green-light);
-  --modus-wc-color-success-content: var(--modus-wc-color-black);
-  --modus-wc-color-success-pale: var(--modus-wc-color-green-pale);
-  --modus-wc-color-warning: var(--modus-wc-color-yellow-light);
-  --modus-wc-color-warning-content: var(--modus-wc-color-black);
-  --modus-wc-color-warning-pale: var(--modus-wc-color-yellow-pale);
-  --modus-wc-color-error: var(--modus-wc-color-red-light);
-  --modus-wc-color-error-content: var(--modus-wc-color-black);
-  --modus-wc-color-error-pale: var(--modus-wc-color-red-pale);
-
-  --modus-tw-color-orange-100: var(--tw-orange-100);
-  --modus-tw-color-orange-200: var(--tw-orange-200);
-  --modus-tw-color-orange-300: var(--tw-orange-300);
-  --modus-tw-color-orange-400: var(--tw-orange-400);
-  --modus-tw-color-amber-100: var(--tw-amber-100);
-  --modus-tw-color-amber-200: var(--tw-amber-200);
-  --modus-tw-color-amber-300: var(--tw-amber-300);
-  --modus-tw-color-amber-400: var(--tw-amber-400);
-  --modus-tw-color-lime-100: var(--tw-lime-100);
-  --modus-tw-color-lime-200: var(--tw-lime-200);
-  --modus-tw-color-lime-300: var(--tw-lime-300);
-  --modus-tw-color-lime-400: var(--tw-lime-400);
-  --modus-tw-color-emerald-100: var(--tw-emerald-100);
-  --modus-tw-color-emerald-200: var(--tw-emerald-200);
-  --modus-tw-color-emerald-300: var(--tw-emerald-300);
-  --modus-tw-color-emerald-400: var(--tw-emerald-400);
-  --modus-tw-color-teal-100: var(--tw-teal-100);
-  --modus-tw-color-teal-200: var(--tw-teal-200);
-  --modus-tw-color-teal-300: var(--tw-teal-300);
-  --modus-tw-color-teal-400: var(--tw-teal-400);
-  --modus-tw-color-cyan-100: var(--tw-cyan-100);
-  --modus-tw-color-cyan-200: var(--tw-cyan-200);
-  --modus-tw-color-cyan-300: var(--tw-cyan-300);
-  --modus-tw-color-cyan-400: var(--tw-cyan-400);
-  --modus-tw-color-indigo-100: var(--tw-indigo-100);
-  --modus-tw-color-indigo-200: var(--tw-indigo-200);
-  --modus-tw-color-indigo-300: var(--tw-indigo-300);
-  --modus-tw-color-indigo-400: var(--tw-indigo-400);
-  --modus-tw-color-violet-100: var(--tw-violet-100);
-  --modus-tw-color-violet-200: var(--tw-violet-200);
-  --modus-tw-color-violet-300: var(--tw-violet-300);
-  --modus-tw-color-violet-400: var(--tw-violet-400);
-  --modus-tw-color-purple-100: var(--tw-purple-100);
-  --modus-tw-color-purple-200: var(--tw-purple-200);
-  --modus-tw-color-purple-300: var(--tw-purple-300);
-  --modus-tw-color-purple-400: var(--tw-purple-400);
-  --modus-tw-color-fuchsia-100: var(--tw-fuchsia-100);
-  --modus-tw-color-fuchsia-200: var(--tw-fuchsia-200);
-  --modus-tw-color-fuchsia-300: var(--tw-fuchsia-300);
-  --modus-tw-color-fuchsia-400: var(--tw-fuchsia-400);
-  --modus-tw-color-pink-100: var(--tw-pink-100);
-  --modus-tw-color-pink-200: var(--tw-pink-200);
-  --modus-tw-color-pink-300: var(--tw-pink-300);
-  --modus-tw-color-pink-400: var(--tw-pink-400);
-  --modus-tw-color-rose-100: var(--tw-rose-100);
-  --modus-tw-color-rose-200: var(--tw-rose-200);
-  --modus-tw-color-rose-300: var(--tw-rose-300);
-  --modus-tw-color-rose-400: var(--tw-rose-400);
-}
-
-/* History dialog: table fills the card and scrolls with the window. */
-.table-container {
-  margin-top: 12px;
+.cad-textarea {
+  width: 100%;
   min-width: 0;
-  height: calc(100vh - 250px);
-  min-height: 140px;
+  min-height: 84px;
+  padding: var(--space-2);
+  background-color: var(--bg-input);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--line-height-base);
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 80ms ease;
+}
+
+.cad-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.cad-textarea:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.cad-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Status banner */
+.cad-status-msg {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: var(--border-width) solid var(--border-strong);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.cad-status-msg--success {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.cad-status-msg--error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.cad-status-msg--info {
+  border-color: var(--accent);
+  color: var(--text-secondary);
+}
+
+/* History dialog controls & table */
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.history-search {
+  width: 220px;
+  max-width: 100%;
+}
+
+.table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
 }
 
-.table-container modus-wc-table {
-  display: block;
+.cad-table tbody td.msg-cell {
+  white-space: pre-wrap;
+  word-break: break-word;
+  height: auto;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  vertical-align: top;
+}
+
+.cad-table tbody td.meta-cell {
+  vertical-align: top;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.cad-table tbody td.time-cell {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
 }

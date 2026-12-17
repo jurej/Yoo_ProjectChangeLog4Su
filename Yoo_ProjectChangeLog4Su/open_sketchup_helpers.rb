@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 # Open SketchUp Framework - Helpers Module
-# Version: 0.3.0 - vendored copy wrapped as Yoo_ProjectChangeLog4Su::ProjectChangeLog::Helpers
+# Version: 0.4.0 - vendored copy wrapped as Yoo_ProjectChangeLog4Su::ProjectChangeLog::Helpers
 # Source: open-sketchup-framework/src/open_sketchup_helpers.rb
 
 module Yoo_ProjectChangeLog4Su
   module ProjectChangeLog
     module Helpers
-      VERSION = "0.3.0".freeze
+      VERSION = "0.4.0".freeze
 
       # =========================================================================
       # UNDO OPERATIONS
@@ -23,7 +23,7 @@ module Yoo_ProjectChangeLog4Su
       # the outer one). Depth is tracked on the shared OpenSketchUp::Registry
       # when available, otherwise in a per-plugin local counter.
       #
-      # NOTE: Prefer `next` over `return` inside the block — a `return` unwinds
+      # NOTE: Prefer `next` over `return` inside the block â€” a `return` unwinds
       # past the commit below; undo_wrap detects this and commits in `ensure`,
       # but `next` keeps the flow obvious.
       #
@@ -62,7 +62,7 @@ module Yoo_ProjectChangeLog4Su
           finished = true
           puts "Open SketchUp Framework: Operation '#{operation_name}' failed: #{e.message}"
           puts e.backtrace.join("\n") if e.backtrace
-          ::UI.messagebox("Operation '#{operation_name}' failed: #{e.message}")
+          UI.messagebox("Operation '#{operation_name}' failed: #{e.message}")
           raise e
         ensure
           # A `return`/`break` inside the block unwinds past the commit above.
@@ -141,8 +141,8 @@ module Yoo_ProjectChangeLog4Su
       # Get all faces from an Entities collection (or nested groups/components).
       #
       # Options:
-      #   recursive: false — only top-level entities
-      #   recursive: true  — traverse into groups and component instances
+      #   recursive: false â€” only top-level entities
+      #   recursive: true  â€” traverse into groups and component instances
       #
       def self.get_faces(entities, recursive: false)
         if recursive
@@ -202,7 +202,7 @@ module Yoo_ProjectChangeLog4Su
       # SELECTION HELPERS
       # =========================================================================
       # NOTE: Selection is view state, not model data. Changing it does NOT need
-      # to be wrapped in undo_wrap — doing so adds a junk entry to Edit > Undo.
+      # to be wrapped in undo_wrap â€” doing so adds a junk entry to Edit > Undo.
 
       # Filter the current selection by entity type.
       #
@@ -240,7 +240,7 @@ module Yoo_ProjectChangeLog4Su
       # =========================================================================
 
       # Convert millimeters to inches (SketchUp internal units).
-      # Returns a plain Float — safe to pass to any SketchUp API method that
+      # Returns a plain Float â€” safe to pass to any SketchUp API method that
       # takes a Length (Float and Length are interchangeable).
       def self.to_inches(length_mm)
         length_mm.to_f / 25.4
@@ -257,7 +257,7 @@ module Yoo_ProjectChangeLog4Su
         case unit
         when :sq_m, :sq_meters, "m2"
           sq_m = area_sq_inches * 0.00064516
-          "#{sq_m.round(2)} m²"
+          "#{sq_m.round(2)} mÂ²"
         when :sq_ft, :sq_feet, "ft2"
           sq_ft = area_sq_inches / 144.0
           "#{sq_ft.round(2)} sq ft"
@@ -302,14 +302,16 @@ module Yoo_ProjectChangeLog4Su
       def self.input_dialog(title:, prompts:, defaults: nil, lists: nil)
         defaults ||= Array.new(prompts.length, "")
         lists ||= Array.new(prompts.length, "")
-        result = ::UI.inputbox(prompts, defaults, lists, title)
+        result = UI.inputbox(prompts, defaults, lists, title)
         result == false ? nil : result
       end
 
       # Show an HTML dialog (SketchUp 2017+). Prefer this over UI.inputbox for
       # anything beyond a few text fields, and NEVER use the deprecated
-      # UI::WebDialog. `block` receives arguments sent from JS via
-      # `sketchup.osf_callback(arg1, arg2, ...)`. Returns the dialog.
+      # UI::WebDialog. Pass either `html:` (inline HTML) or `file:` (local path).
+      # `block` receives arguments sent from JS via `sketchup.osf_callback(...)`,
+      # and `callbacks:` registers additional named callbacks `{ "apply" => proc }`.
+      # Returns the dialog.
       #
       # Usage:
       #   dialog = OpenSketchUpHelpers.html_dialog(
@@ -317,25 +319,126 @@ module Yoo_ProjectChangeLog4Su
       #     html: "<button onclick='sketchup.osf_callback(42)'>Go</button>"
       #   ) { |value| do_something(value) }
       #
-      def self.html_dialog(title:, html:, width: 420, height: 360, preferences_key: nil, &block)
-        dialog = ::UI::HtmlDialog.new(
+      #   dialog = OpenSketchUpHelpers.html_dialog(
+      #     title: "Inspector",
+      #     file: File.join(__dir__, "ui", "dialog.html"),
+      #     width: 300,
+      #     height: 480,
+      #     min_width: 260,
+      #     callbacks: { "apply" => ->(json) { apply_params(json) } }
+      #   )
+      #
+      def self.html_dialog(title:, html: nil, file: nil, width: 420, height: 360,
+                           min_width: nil, max_width: nil, preferences_key: nil,
+                           callbacks: nil, &block)
+        raise ArgumentError, "html_dialog requires either html: or file:" if html.nil? && file.nil?
+
+        opts = {
           dialog_title: title,
           preferences_key: preferences_key || "#{default_state_namespace}_#{title}",
           scrollable: true,
           resizable: true,
           width: width,
           height: height,
-          style: ::UI::HtmlDialog::STYLE_DIALOG
-        )
+          style: UI::HtmlDialog::STYLE_DIALOG
+        }
+        opts[:min_width] = min_width unless min_width.nil?
+        opts[:max_width] = max_width unless max_width.nil?
+
+        dialog = UI::HtmlDialog.new(opts)
         if block
           dialog.add_action_callback("osf_callback") { |_, *args| block.call(*args) }
         end
+        if callbacks.is_a?(Hash)
+          callbacks.each do |name, cb|
+            dialog.add_action_callback(name.to_s) { |_, *args| cb.call(*args) }
+          end
+        end
         (@open_dialogs ||= []) << dialog
         dialog.set_on_closed { @open_dialogs.delete(dialog) }
-        dialog.set_html(html)
+        if file
+          dialog.set_file(file)
+        else
+          dialog.set_html(html)
+        end
         dialog.show
         dialog
       end
+
+      # Show a Precision CAD styled HtmlDialog from an inline `body:` HTML fragment.
+      # Automatically inlines tokens.css, base.css, components.css, and
+      # cad-controls.js so `set_html` works cleanly without broken @import paths.
+      #
+      # Usage:
+      #   OpenSketchUpHelpers.cad_dialog(
+      #     title: "Quick Extrude",
+      #     body: '<div class="cad-panel"><div class="cad-panel__body">...</div></div>'
+      #   ) { |val| do_something(val) }
+      #
+      def self.cad_dialog(title:, body:, theme: "light", width: 300, height: 500,
+                          min_width: 260, max_width: 480, ui_dir: nil,
+                          theme_css: nil, preferences_key: nil, callbacks: nil, &block)
+        resolved_dir = resolve_cad_ui_dir(ui_dir)
+        css_parts = []
+        js_code = ""
+
+        if resolved_dir
+          %w[tokens.css base.css components.css theme.css].each do |fname|
+            path = File.join(resolved_dir, fname)
+            css_parts << File.read(path, encoding: "UTF-8") if File.file?(path)
+          end
+          js_path = File.join(resolved_dir, "cad-controls.js")
+          js_code = File.read(js_path, encoding: "UTF-8") if File.file?(js_path)
+        end
+        css_parts << theme_css.to_s if theme_css && !theme_css.to_s.empty?
+
+        safe_css = css_parts.join("\n").gsub("</style", "<\\/style")
+        safe_js = js_code.gsub("</script", "<\\/script")
+
+        full_html = <<~HTML
+          <!DOCTYPE html>
+          <html lang="en" data-theme="#{escape_html(theme)}">
+          <head>
+            <meta charset="UTF-8" />
+            <style>
+          #{safe_css}
+            </style>
+            <script defer>
+          #{safe_js}
+            </script>
+          </head>
+          <body>
+          #{body}
+          </body>
+          </html>
+        HTML
+
+        html_dialog(
+          title: title,
+          html: full_html,
+          width: width,
+          height: height,
+          min_width: min_width,
+          max_width: max_width,
+          preferences_key: preferences_key,
+          callbacks: callbacks,
+          &block
+        )
+      end
+
+      def self.resolve_cad_ui_dir(ui_dir)
+        candidates = if ui_dir
+                       [ui_dir, File.join(ui_dir, "src")]
+                     else
+                       [
+                         File.join(__dir__, "ui", "cad-ui"),
+                         File.join(__dir__, "ui"),
+                         File.expand_path("../ui/src", __dir__)
+                       ]
+                     end
+        candidates.find { |dir| File.file?(File.join(dir, "tokens.css")) }
+      end
+      private_class_method :resolve_cad_ui_dir
 
       # Escape special HTML characters so entity, material, or tag names can be
       # safely interpolated into html_dialog or Hub panel markup.
@@ -469,7 +572,7 @@ module Yoo_ProjectChangeLog4Su
       end
 
       # Introspect a capability's contract (provider, version, parameters,
-      # description) — what AI agents should consult before hardcoding an ID.
+      # description) â€” what AI agents should consult before hardcoding an ID.
       def self.registry_describe(capability_id, provider: nil)
         registry_flush_pending
         return nil unless defined?(OpenSketchUp::Registry)
@@ -520,7 +623,7 @@ module Yoo_ProjectChangeLog4Su
         helpers = self
 
         REGISTRY_RETRY_DELAYS.each do |delay|
-          ::UI.start_timer(delay, false) { helpers.registry_flush_pending }
+          UI.start_timer(delay, false) { helpers.registry_flush_pending }
         end
 
         # Covers the registry being enabled long after startup.
@@ -566,7 +669,7 @@ module Yoo_ProjectChangeLog4Su
       # --- Shared state ----------------------------------------------------------
       # Namespaced in-memory store for cross-plugin data exchange. Defaults to
       # this plugin's own namespace ("AuthorName::PluginName"). Falls back to a
-      # local store when the registry is absent. Session-scoped — use entity
+      # local store when the registry is absent. Session-scoped â€” use entity
       # attribute dictionaries for data that must persist in the .skp file.
       #
       #   Helpers.state_set("last_report", {...})
@@ -618,7 +721,7 @@ module Yoo_ProjectChangeLog4Su
 
       # --- Panels (shared UI host) -----------------------------------------------
       # Register a lightweight HTML panel that renders inside the shared
-      # "Open SketchUp Hub" dialog — one CEF process instead of a separate
+      # "Open SketchUp Hub" dialog â€” one CEF process instead of a separate
       # browser window per plugin. `html` may be a String or a callable
       # returning a String (re-evaluated each time the panel is opened).
       #
@@ -666,7 +769,7 @@ module Yoo_ProjectChangeLog4Su
       #   OpenSketchUpHelpers.add_menu_item("My Tools", "Do Something") { do_it }
       #
       def self.add_menu_item(submenu_name, item_name, &block)
-        extensions_menu = ::UI.menu("Extensions")
+        extensions_menu = UI.menu("Extensions")
         if submenu_name && !submenu_name.empty?
           @submenus ||= {}
           submenu = (@submenus[submenu_name] ||= extensions_menu.add_submenu(submenu_name))
@@ -684,7 +787,7 @@ module Yoo_ProjectChangeLog4Su
       def self.require_model
         model = Sketchup.active_model
         unless model
-          ::UI.messagebox("No active model found. Please open or create a model first.")
+          UI.messagebox("No active model found. Please open or create a model first.")
           return nil
         end
         model
@@ -693,7 +796,7 @@ module Yoo_ProjectChangeLog4Su
       # Check that there is a selection. Shows an error if empty.
       def self.require_selection(model)
         if model.selection.empty?
-          ::UI.messagebox("Please select at least one entity first.")
+          UI.messagebox("Please select at least one entity first.")
           return nil
         end
         model.selection

@@ -1,75 +1,78 @@
-// Settings dialog wiring - see bridge.js for the callRuby contract.
+// Settings dialog wiring - Precision CAD UI + bridge.js.
 
 "use strict";
 
-const state = { masterPath: "", enableAutoPrompts: false, skipThresholdMinutes: 5 };
+const state = {
+  masterPath: "",
+  enableAutoPrompts: false,
+  skipThresholdMinutes: 5,
+};
 
 async function init() {
-  await modusReady([
-    "modus-wc-card",
-    "modus-wc-typography",
-    "modus-wc-icon",
-    "modus-wc-checkbox",
-    "modus-wc-number-input",
-    "modus-wc-text-input",
-    "modus-wc-button",
-    "modus-wc-alert",
-  ]);
-
-  // Initial state from Ruby (mocked {dev:true} in a plain browser).
-  try {
-    const init = await callRuby("settings_ready", {});
-    if (init && !init.dev) {
-      state.masterPath = init.masterPath || "";
-      state.enableAutoPrompts = Boolean(init.enableAutoPrompts);
-      state.skipThresholdMinutes = Number(init.skipThresholdMinutes);
-      if (isNaN(state.skipThresholdMinutes)) state.skipThresholdMinutes = 5;
-
-      document.getElementById("master_path").value = state.masterPath;
-      document.getElementById("enable_auto_prompts").value = state.enableAutoPrompts;
-      document.getElementById("skip_threshold_minutes").value =
-        String(state.skipThresholdMinutes);
-    }
-  } catch (e) {
-    // Keep defaults when the bridge is unavailable.
+  if (window.customElements && customElements.whenDefined) {
+    await customElements.whenDefined("cad-number-input");
   }
 
-  document.getElementById("master_path").addEventListener("inputChange", (e) => {
-    state.masterPath = readInputString(e);
-  });
-  document.getElementById("enable_auto_prompts").addEventListener("inputChange", (e) => {
-    state.enableAutoPrompts = readInputChecked(e);
-  });
-  document.getElementById("skip_threshold_minutes").addEventListener("inputChange", (e) => {
-    state.skipThresholdMinutes = Number(readInputString(e));
+  const masterInput = document.getElementById("master_path");
+  const autoPromptsEl = document.getElementById("enable_auto_prompts");
+  const thresholdEl = document.getElementById("skip_threshold_minutes");
+
+  try {
+    const res = await callRuby("settings_ready", {});
+    if (res && !res.dev) {
+      state.masterPath = res.masterPath || "";
+      state.enableAutoPrompts = Boolean(res.enableAutoPrompts);
+      state.skipThresholdMinutes = Number(res.skipThresholdMinutes);
+      if (isNaN(state.skipThresholdMinutes)) state.skipThresholdMinutes = 5;
+
+      masterInput.value = state.masterPath;
+      autoPromptsEl.checked = state.enableAutoPrompts;
+      thresholdEl.valueAsNumber = state.skipThresholdMinutes;
+    }
+  } catch (e) {
+    // Keep defaults when bridge is unavailable.
+  }
+
+  masterInput.addEventListener("input", () => {
+    state.masterPath = masterInput.value;
   });
 
-  document.getElementById("btn-browse").addEventListener("buttonClick", async () => {
+  autoPromptsEl.addEventListener("change", () => {
+    state.enableAutoPrompts = autoPromptsEl.checked;
+  });
+
+  const syncThreshold = () => {
+    const val = Number(thresholdEl.valueAsNumber);
+    if (!isNaN(val)) state.skipThresholdMinutes = val;
+  };
+  thresholdEl.addEventListener("input", syncThreshold);
+  thresholdEl.addEventListener("change", syncThreshold);
+
+  document.getElementById("btn-browse").addEventListener("click", async () => {
     try {
       const res = await callRuby("browse_master", {});
       if (res && res.path) {
         state.masterPath = res.path;
-        document.getElementById("master_path").value = res.path;
+        masterInput.value = res.path;
       }
     } catch (e) {
-      // User cancelled the save panel - nothing to do.
+      // User cancelled save panel.
     }
   });
 
-  document.getElementById("btn-cancel").addEventListener("buttonClick", () => {
+  document.getElementById("btn-cancel").addEventListener("click", () => {
     callRuby("cancel", {});
   });
 
-  document.getElementById("btn-save").addEventListener("buttonClick", async () => {
-    // Clamp the threshold between 0 and 60 (0 disables skipping).
-    let threshold = Number(state.skipThresholdMinutes);
+  document.getElementById("btn-save").addEventListener("click", async () => {
+    let threshold = Number(thresholdEl.valueAsNumber);
     if (isNaN(threshold) || threshold < 0) threshold = 5;
     threshold = Math.max(0, Math.min(60, Math.round(threshold)));
 
     try {
       const res = await callRuby("save_settings", {
-        masterPath: state.masterPath,
-        enableAutoPrompts: state.enableAutoPrompts,
+        masterPath: masterInput.value,
+        enableAutoPrompts: autoPromptsEl.checked,
         skipThresholdMinutes: threshold,
       });
       if (res && res.success === false) {
@@ -77,11 +80,15 @@ async function init() {
         return;
       }
       showResult("result", "success", "Settings saved.");
-      setTimeout(() => callRuby("cancel", {}), 1200);
+      setTimeout(() => callRuby("cancel", {}), 900);
     } catch (err) {
       showResult("result", "error", err.message);
     }
   });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") callRuby("cancel", {});
+  });
 }
 
-init();
+document.addEventListener("DOMContentLoaded", init);

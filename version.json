@@ -1,5 +1,5 @@
 {
-  "version": "1.5.1",
+  "version": "1.6.0",
   "download_url": "https://github.com/jurej/Yoo_ProjectChangeLog4Su/releases",
-  "release_notes": "Migrated to the Open SketchUp Framework: Modus UI dialogs, undo-safe settings, update notifications."
+  "release_notes": "Upgraded to Open SketchUp Framework v0.4.0 and replaced Modus UI with the Precision CAD Design System."
 }

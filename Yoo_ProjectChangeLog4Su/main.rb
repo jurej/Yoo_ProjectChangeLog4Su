@@ -1,9 +1,10 @@
 # Copyright:: Copyright 2024
 # License:: The MIT License (MIT)
 #
-# Open SketchUp Framework v0.3.0 - see AGENTS.md in the repo root.
+# Open SketchUp Framework v0.4.0 - see AGENTS.md in the repo root.
 
 require 'fileutils'
+require 'json'
 
 module Yoo_ProjectChangeLog4Su
   module ProjectChangeLog
@@ -15,7 +16,6 @@ module Yoo_ProjectChangeLog4Su
 
     # Framework modules, namespaced inside this extension (see AGENTS.md).
     Sketchup.require(File.join(SUPPORT_DIR, 'open_sketchup_helpers'))
-    Sketchup.require(File.join(SUPPORT_DIR, 'open_sketchup_html_dialog'))
     Sketchup.require(File.join(SUPPORT_DIR, 'open_sketchup_update_checker'))
 
     SETTINGS_DICT = 'Yoo_ProjectChangeLog4Su'.freeze
@@ -173,49 +173,69 @@ module Yoo_ProjectChangeLog4Su
     end
 
     # ------------------------------------------------------------------------
-    # DIALOGS (Modus UI via HtmlUi - SketchUp 2021.1+ / CEF 88)
+    # DIALOGS (Precision CAD UI via Helpers.html_dialog)
     # ------------------------------------------------------------------------
+
+    def self.parse_payload(json_str)
+      return {} if json_str.nil? || json_str.to_s.strip.empty?
+
+      JSON.parse(json_str.to_s)
+    rescue JSON::ParserError
+      {}
+    end
+
+    def self.reply_dialog(dialog, req_id, ok, data = {})
+      return unless dialog && dialog.visible?
+
+      script = "window.__rubyReply(#{req_id.to_i}, #{ok ? 'true' : 'false'}, #{JSON.generate(data)});"
+      dialog.execute_script(script)
+    end
 
     # Settings Dialog.
     def self.open_settings_dialog
       model = Sketchup.active_model
       return unless model
 
-      dialog = HtmlUi.show(
-        html_file: 'settings.html',
+      dialog = nil
+      dialog = Helpers.html_dialog(
         title: 'Project Change Log settings',
-        width: 460,
-        height: 480,
-        preferences_key: 'com.yoo.projectchangelog.settings'
+        file: File.join(SUPPORT_DIR, 'html', 'settings.html'),
+        width: 440,
+        height: 420,
+        min_width: 340,
+        preferences_key: 'com.yoo.projectchangelog.settings',
+        callbacks: {
+          'settings_ready' => lambda { |req_id, _json_str = '{}'|
+            reply_dialog(
+              dialog,
+              req_id,
+              true,
+              'masterPath' => get_setting(model, 'master_file_path', ''),
+              'enableAutoPrompts' => auto_prompts_enabled?(model),
+              'skipThresholdMinutes' => get_setting(model, 'skip_threshold_minutes', 5)
+            )
+          },
+          'browse_master' => lambda { |req_id, _json_str = '{}'|
+            path = UI.savepanel('Select master file location', '', '*.skp')
+            reply_dialog(dialog, req_id, true, 'path' => path.to_s)
+          },
+          'save_settings' => lambda { |req_id, json_str = '{}'|
+            data = parse_payload(json_str)
+            enabled = data['enableAutoPrompts'] == true
+            Helpers.undo_wrap(model, 'Save change log settings') do
+              set_setting(model, 'master_file_path', data['masterPath'].to_s)
+              set_setting(model, 'enable_auto_prompts', enabled)
+              # Keep legacy key in sync for existing installations.
+              set_setting(model, 'disable_auto_prompts', !enabled)
+              set_setting(model, 'skip_threshold_minutes', data['skipThresholdMinutes'])
+            end
+            reply_dialog(dialog, req_id, true, 'success' => true)
+          },
+          'cancel' => lambda { |_req_id = nil, _json_str = '{}'|
+            dialog&.close
+          }
+        }
       )
-
-      HtmlUi.on(dialog, 'settings_ready') do |ctx|
-        ctx.reply(
-          'masterPath' => get_setting(model, 'master_file_path', ''),
-          'enableAutoPrompts' => auto_prompts_enabled?(model),
-          'skipThresholdMinutes' => get_setting(model, 'skip_threshold_minutes', 5)
-        )
-      end
-
-      HtmlUi.on(dialog, 'browse_master') do |ctx|
-        path = UI.savepanel('Select master file location', '', '*.skp')
-        ctx.reply('path' => path.to_s)
-      end
-
-      HtmlUi.on(dialog, 'save_settings') do |ctx|
-        data = ctx.payload || {}
-        enabled = data['enableAutoPrompts'] == true
-        Helpers.undo_wrap(model, 'Save change log settings') do
-          set_setting(model, 'master_file_path', data['masterPath'].to_s)
-          set_setting(model, 'enable_auto_prompts', enabled)
-          # Keep legacy key in sync for existing installations.
-          set_setting(model, 'disable_auto_prompts', !enabled)
-          set_setting(model, 'skip_threshold_minutes', data['skipThresholdMinutes'])
-        end
-        ctx.reply('success' => true)
-      end
-
-      HtmlUi.on(dialog, 'cancel') { |_ctx| dialog.close }
     end
 
     # Pop up the dialog to ask what changed.
@@ -253,58 +273,71 @@ module Yoo_ProjectChangeLog4Su
       # onPostSaveModel, where starting a model operation is unsafe.
       set_setting(model, 'last_prompt_time', Time.now.to_s)
 
-      dialog = HtmlUi.show(
-        html_file: 'commit.html',
+      dialog = nil
+      dialog = Helpers.html_dialog(
         title: 'Commit changes',
+        file: File.join(SUPPORT_DIR, 'html', 'commit.html'),
         width: 460,
-        height: 440,
-        resizable: true,
+        height: 420,
+        min_width: 340,
         preferences_key: 'com.yoo.projectchangelog.commit_log_input',
-        on_closed: ->(_dlg) { @commit_dialog = nil }
+        callbacks: {
+          'commit_ready' => lambda { |req_id, _json_str = '{}'|
+            reply_dialog(
+              dialog,
+              req_id,
+              true,
+              'masterPath' => get_setting(model, 'master_file_path', ''),
+              'pushToMaster' => get_setting(model, 'push_to_master_enabled', false)
+            )
+          },
+          'browse_master' => lambda { |req_id, _json_str = '{}'|
+            path = UI.savepanel('Select master file location', '', '*.skp')
+            reply_dialog(dialog, req_id, true, 'path' => path.to_s)
+          },
+          'open_settings' => lambda { |_req_id = nil, _json_str = '{}'|
+            dialog&.close
+            open_settings_dialog
+          },
+          'submit_log' => lambda { |req_id, json_str = '{}'|
+            data = parse_payload(json_str)
+            master_path = data['masterPath'].to_s
+
+            append_log_entry(log_path, data['message'].to_s)
+
+            Helpers.undo_wrap(model, 'Save change log settings') do
+              set_setting(model, 'push_to_master_enabled', data['pushToMaster'] == true)
+              set_setting(model, 'master_file_path', master_path) unless master_path.empty?
+            end
+
+            if data['pushToMaster'] == true && !master_path.empty?
+              if push_to_master(model.path, master_path)
+                reply_dialog(
+                  dialog,
+                  req_id,
+                  true,
+                  'success' => true,
+                  'message' => 'Changes logged and pushed to master.'
+                )
+              else
+                reply_dialog(
+                  dialog,
+                  req_id,
+                  true,
+                  'success' => false,
+                  'message' => 'Changes logged, but push to master failed.'
+                )
+              end
+            else
+              reply_dialog(dialog, req_id, true, 'success' => true, 'message' => 'Changes logged.')
+            end
+          },
+          'cancel' => lambda { |_req_id = nil, _json_str = '{}'|
+            dialog&.close
+          }
+        }
       )
       @commit_dialog = dialog
-
-      HtmlUi.on(dialog, 'commit_ready') do |ctx|
-        ctx.reply(
-          'masterPath' => get_setting(model, 'master_file_path', ''),
-          'pushToMaster' => get_setting(model, 'push_to_master_enabled', false)
-        )
-      end
-
-      HtmlUi.on(dialog, 'browse_master') do |ctx|
-        path = UI.savepanel('Select master file location', '', '*.skp')
-        ctx.reply('path' => path.to_s)
-      end
-
-      HtmlUi.on(dialog, 'open_settings') do |_ctx|
-        dialog.close
-        open_settings_dialog
-      end
-
-      HtmlUi.on(dialog, 'submit_log') do |ctx|
-        data = ctx.payload || {}
-        master_path = data['masterPath'].to_s
-
-        append_log_entry(log_path, data['message'].to_s)
-
-        Helpers.undo_wrap(model, 'Save change log settings') do
-          set_setting(model, 'push_to_master_enabled', data['pushToMaster'] == true)
-          set_setting(model, 'master_file_path', master_path) unless master_path.empty?
-        end
-
-        if data['pushToMaster'] == true && !master_path.empty?
-          if push_to_master(model.path, master_path)
-            ctx.reply('success' => true, 'message' => 'Changes logged and pushed to master.')
-          else
-            ctx.reply('success' => false,
-                      'message' => 'Changes logged, but push to master failed.')
-          end
-        else
-          ctx.reply('success' => true, 'message' => 'Changes logged.')
-        end
-      end
-
-      HtmlUi.on(dialog, 'cancel') { |_ctx| dialog.close }
     end
 
     # Viewer for the log.
@@ -318,39 +351,47 @@ module Yoo_ProjectChangeLog4Su
         return
       end
 
-      dialog = HtmlUi.show(
-        html_file: 'history.html',
+      dialog = nil
+      dialog = Helpers.html_dialog(
         title: 'Project history',
-        width: 800,
-        height: 600,
-        resizable: true,
-        preferences_key: 'com.yoo.projectchangelog.log_viewer'
+        file: File.join(SUPPORT_DIR, 'html', 'history.html'),
+        width: 780,
+        height: 560,
+        min_width: 480,
+        preferences_key: 'com.yoo.projectchangelog.log_viewer',
+        callbacks: {
+          'history_ready' => lambda { |req_id, _json_str = '{}'|
+            rows = read_log_entries(log_path)
+            reply_dialog(
+              dialog,
+              req_id,
+              true,
+              'fileName' => File.basename(model.path),
+              'autoPrompts' => auto_prompts_enabled?(model),
+              'rows' => rows.reverse.map do |row|
+                {
+                  'timestamp' => row[0].to_s,
+                  'user' => row[1].to_s,
+                  'message' => row[2].to_s
+                }
+              end
+            )
+          },
+          'update_auto_prompts' => lambda { |req_id, json_str = '{}'|
+            data = parse_payload(json_str)
+            enabled = data.is_a?(Hash) && data['enabled'] == true
+            Helpers.undo_wrap(model, 'Save change log settings') do
+              set_setting(model, 'enable_auto_prompts', enabled)
+              # Keep legacy key in sync for existing installations.
+              set_setting(model, 'disable_auto_prompts', !enabled)
+            end
+            reply_dialog(dialog, req_id, true, 'success' => true)
+          },
+          'cancel' => lambda { |_req_id = nil, _json_str = '{}'|
+            dialog&.close
+          }
+        }
       )
-
-      HtmlUi.on(dialog, 'history_ready') do |ctx|
-        rows = read_log_entries(log_path)
-        ctx.reply(
-          'fileName' => File.basename(model.path),
-          'autoPrompts' => auto_prompts_enabled?(model),
-          'rows' => rows.reverse.map do |row|
-            {
-              'timestamp' => row[0].to_s,
-              'user' => row[1].to_s,
-              'message' => row[2].to_s
-            }
-          end
-        )
-      end
-
-      HtmlUi.on(dialog, 'update_auto_prompts') do |ctx|
-        enabled = ctx.payload.is_a?(Hash) && ctx.payload['enabled'] == true
-        Helpers.undo_wrap(model, 'Save change log settings') do
-          set_setting(model, 'enable_auto_prompts', enabled)
-          # Keep legacy key in sync for existing installations.
-          set_setting(model, 'disable_auto_prompts', !enabled)
-        end
-        ctx.reply('success' => true)
-      end
     end
 
     # ------------------------------------------------------------------------
@@ -469,7 +510,7 @@ module Yoo_ProjectChangeLog4Su
       # Async update check (24h cooldown, notify-only per Warehouse policy).
       UpdateChecker.check_for_update(
         extension: EXTENSION,
-        current_version: '1.5.1',
+        current_version: '1.6.0',
         version_url: 'https://raw.githubusercontent.com/jurej/' \
                      'Yoo_ProjectChangeLog4Su/main/version.json',
         download_url: 'https://github.com/jurej/Yoo_ProjectChangeLog4Su/releases'
